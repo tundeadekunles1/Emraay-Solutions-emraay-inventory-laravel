@@ -1,0 +1,71 @@
+version: '3.8'
+
+services:
+  # MySQL Database
+  mysql:
+    image: mysql:8.0
+    container_name: emraay-laravel-mysql
+    restart: unless-stopped
+    ports:
+      - "3306:3306"
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: emraay_inventory
+      MYSQL_USER: emraay
+      MYSQL_PASSWORD: secret
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./database/init:/docker-entrypoint-initdb.d
+    networks:
+      - emraay-network
+    command: --default-authentication-plugin=mysql_native_password
+
+  # Laravel Application
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: emraay-laravel-app
+    restart: unless-stopped
+    working_dir: /var/www/
+    ports:
+      - "8060:8000"
+    volumes:
+      - ./:/var/www
+    networks:
+      - emraay-network
+    command: php -S 0.0.0.0:8000 -t public
+    depends_on:
+      - mysql
+    environment:
+      DB_CONNECTION: mysql
+      DB_HOST: mysql
+      DB_PORT: 3306
+      DB_DATABASE: emraay_inventory
+      DB_USERNAME: emraay
+      DB_PASSWORD: secret
+
+  # PHPMyAdmin (Optional - for database management)
+  phpmyadmin:
+    image: phpmyadmin/phpmyadmin
+    container_name: emraay-laravel-phpmyadmin
+    restart: unless-stopped
+    ports:
+      - "8081:80"
+    environment:
+      PMA_HOST: mysql
+      PMA_PORT: 3306
+      PMA_USER: emraay
+      PMA_PASSWORD: secret
+    networks:
+      - emraay-network
+    depends_on:
+      - mysql
+
+volumes:
+  mysql_data:
+    driver: local
+
+networks:
+  emraay-network:
+    driver: bridge
